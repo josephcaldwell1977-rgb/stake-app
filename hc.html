@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>High council</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+
+<!-- Home screen icon and full-screen mode on iPhone -->
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="High Council">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#2A2119">
+<link rel="icon" type="image/png" href="icon-192.png">
+
+<style>
+  html, body { margin: 0; height: 100%; background: #2A2119; color: #fff;
+    font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { min-height: 100%; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 18px; padding: 24px; box-sizing: border-box; text-align: center; }
+  img { width: 112px; height: 112px; border-radius: 24px; box-shadow: 0 0 0 2px #C9A35A, 0 8px 24px rgba(0,0,0,.35); }
+  h1 { margin: 0; font: 600 24px Georgia, serif; color: #F7F1E6; }
+  p { margin: 0; color: #CDBB98; font-size: 15px; max-width: 320px; }
+  a.btn { display: inline-block; background: #C9A35A; color: #2A2119; text-decoration: none;
+    font-weight: 600; padding: 13px 26px; border-radius: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <img src="apple-touch-icon.png" alt="">
+  <h1>Riverside California Stake</h1>
+  <p id="msg">Opening the high council app…</p>
+  <a class="btn" id="go" href="#">Open the app</a>
+</main>
+<script>
+  // ===== The one line to change: paste the HIGH COUNCIL app's web address (its own deployment) between the quotes. =====
+  var APP_URL = 'https://script.google.com/macros/s/AKfycbx-vnFa4Vcq5sLghOH-VNhsu3L_MvuRqUwdWyCC8sWuoPf92M8A4tD7_gkqXd3EMrU-9A/exec';
+
+  // Each high councilor's personal code comes on the link (?hc=...). It's kept on this phone too,
+  // in case the home screen icon was saved without it.
+  var code = (location.search.match(/[?&]hc=([A-Za-z0-9]+)/) || [])[1] || '';
+  try { if (code) localStorage.setItem('hc', code); else code = localStorage.getItem('hc') || ''; } catch (e) { /* fine without */ }
+  var go = document.getElementById('go');
+  if (!code) {
+    document.getElementById('msg').textContent = 'This link is missing your personal code. Open the link the stake presidency texted you.';
+    go.style.display = 'none';
+  } else {
+    var url = APP_URL + '?hc=' + encodeURIComponent(code);
+    go.href = url;
+    var fromHomeScreen = window.navigator.standalone === true ||
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    if (fromHomeScreen) {
+      window.location.replace(url);
+    } else {
+      document.getElementById('msg').textContent = 'To add this to your iPhone: tap Share, then Add to Home Screen. Or tap the button to open your page now.';
+    }
+  }
+</script>
+</body>
+</html>
