@@ -48,7 +48,7 @@
   // The HIGH COUNCIL app's web address (its own deployment).
   var APP_URL = 'https://script.google.com/macros/s/AKfycbx-vnFa4Vcq5sLghOH-VNhsu3L_MvuRqUwdWyCC8sWuoPf92M8A4tD7_gkqXd3EMrU-9A/exec';
   // The stake's public notification key (matches PUSH_PUBLIC in the Push script file).
-  var PUSH_PUBLIC = 'BDVf3zeUM5Wqw2dG7KfQKozKPsIaN8WM2Lb3H5Zv-0N-THI_SIZ_LNefTZn0zMiIDU1cldGAXIsIsFnxiZk9KPY';
+  var PUSH_PUBLIC = 'BBz-PYUtOxBQmgROl6Eibdyb-Vxpd9Jn4BJ7RPgwr_rrlKh1PpVoihqRDyOXmUytUjMzW992JwoTCiOG0lHJzt0';
 
   function $(id) { return document.getElementById(id); }
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
@@ -113,6 +113,10 @@
     navigator.serviceWorker.register('sw.js').then(function (r) { reg = r; return navigator.serviceWorker.ready; }).then(function () {
       return reg.pushManager.getSubscription();
     }).then(function (sub) {
+      // A sign-up made with the stake's old sending key no longer works: drop it and ask again.
+      if (sub && store('hcPushKey') !== PUSH_PUBLIC) { store('hcPushLater', ''); return sub.unsubscribe().then(function () { return null; }, function () { return null; }); }
+      return sub;
+    }).then(function (sub) {
       if (sub && Notification.permission === 'granted') {
         // Refresh the sign-up once a week, in case the phone changed it.
         if (Date.now() - Number(store('hcPushSent') || 0) > 7 * 86400000) sendSub(sub).then(function () { store('hcPushSent', String(Date.now())); });
@@ -128,10 +132,12 @@
     $('on').disabled = true;
     Notification.requestPermission().then(function (p) {
       if (p !== 'granted') { $('barText').textContent = 'Alerts are off. You can turn them on later in your phone\'s Settings.'; $('on').style.display = 'none'; return; }
-      return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(PUSH_PUBLIC) }).then(function (sub) {
+      return reg.pushManager.getSubscription().then(function (old) { return old ? old.unsubscribe() : true; }).catch(function () {}).then(function () {
+        return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(PUSH_PUBLIC) });
+      }).then(function (sub) {
         return sendSub(sub);
       }).then(function () {
-        store('hcPushSent', String(Date.now()));
+        store('hcPushSent', String(Date.now())); store('hcPushKey', PUSH_PUBLIC);
         $('barText').textContent = 'Alerts are on. A test alert is on its way.'; $('on').style.display = 'none'; $('later').textContent = 'OK';
       });
     }).catch(function (e) { $('barText').textContent = 'Could not turn on alerts: ' + (e && e.message || e); })
