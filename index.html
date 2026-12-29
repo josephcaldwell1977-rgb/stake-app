@@ -37,6 +37,10 @@
 <script>
   // ===== The one line to change: paste the stake app's web address between the quotes. =====
   var APP_URL = 'https://script.google.com/macros/s/AKfycbx1XFEU1VC9OsyM7ChFbLd_tQBdEaXDDu_MBD-ZcyHZzziXAp9vMIEUnpqEQ7mX7owFmg/exec';
+  // Phone sign-ups for alerts go to the HIGH COUNCIL deployment (it runs as the stake account).
+  var SIGNUP_URL = 'https://script.google.com/macros/s/AKfycbx-vnFa4Vcq5sLghOH-VNhsu3L_MvuRqUwdWyCC8sWuoPf92M8A4tD7_gkqXd3EMrU-9A/exec';
+  var PUSH_PUBLIC = 'BDVf3zeUM5Wqw2dG7KfQKozKPsIaN8WM2Lb3H5Zv-0N-THI_SIZ_LNefTZn0zMiIDU1cldGAXIsIsFnxiZk9KPY';
+  var pt = (location.search.match(/[?&]pt=([A-Za-z0-9]+)/) || [])[1] || '';
 
   var go = document.getElementById('go');
   if (APP_URL.indexOf('https://script.google.com/') !== 0) {
@@ -48,7 +52,37 @@
     // Opened in Safari: stay here so you can use Share > Add to Home Screen.
     var fromHomeScreen = window.navigator.standalone === true ||
       (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-    if (fromHomeScreen) {
+    var iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (pt) {
+      // Came from "Turn on alerts on this phone" in the app.
+      var msg = document.getElementById('msg');
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window) || (iOS && !fromHomeScreen)) {
+        msg.textContent = iOS ? 'Alerts need the app on your Home Screen: tap Share, then Add to Home Screen. Open the app from that icon, then tap Turn on alerts again.' : 'This browser can\u2019t show alerts.';
+        go.textContent = 'Back to the app';
+      } else {
+        msg.textContent = 'Turn on alerts for the stake app on this phone?';
+        go.textContent = 'Turn on alerts';
+        go.href = '#';
+        go.onclick = function (ev) {
+          ev.preventDefault(); go.style.pointerEvents = 'none';
+          var reg;
+          navigator.serviceWorker.register('sw.js').then(function (r) { reg = r; return navigator.serviceWorker.ready; })
+            .then(function () { return Notification.requestPermission(); })
+            .then(function (p) {
+              if (p !== 'granted') throw new Error('Alerts were not allowed. You can allow them later in your phone\u2019s Settings.');
+              var raw = atob((PUSH_PUBLIC + '===='.slice(PUSH_PUBLIC.length % 4)).replace(/-/g, '+').replace(/_/g, '/')), key = new Uint8Array(raw.length);
+              for (var i = 0; i < raw.length; i++) key[i] = raw.charCodeAt(i);
+              return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+            })
+            .then(function (sub) {
+              return fetch(SIGNUP_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' },
+                body: JSON.stringify({ action: 'psubscribe', token: pt, sub: sub.toJSON() }) });
+            })
+            .then(function () { msg.textContent = 'Alerts are on. A test alert is on its way. Opening the app\u2026'; setTimeout(function () { window.location.replace(APP_URL); }, 2500); })
+            .catch(function (e) { msg.textContent = (e && e.message) || String(e); go.textContent = 'Back to the app'; go.href = APP_URL; go.onclick = null; go.style.pointerEvents = ''; });
+        };
+      }
+    } else if (fromHomeScreen) {
       window.location.replace(APP_URL);
     } else {
       document.getElementById('msg').textContent = 'To add this to your iPhone: tap Share, then Add to Home Screen. Or tap the button to open the app now.';
