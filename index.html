@@ -39,7 +39,7 @@
   var APP_URL = 'https://script.google.com/macros/s/AKfycbx1XFEU1VC9OsyM7ChFbLd_tQBdEaXDDu_MBD-ZcyHZzziXAp9vMIEUnpqEQ7mX7owFmg/exec';
   // Phone sign-ups for alerts go to the HIGH COUNCIL deployment (it runs as the stake account).
   var SIGNUP_URL = 'https://script.google.com/macros/s/AKfycbx-vnFa4Vcq5sLghOH-VNhsu3L_MvuRqUwdWyCC8sWuoPf92M8A4tD7_gkqXd3EMrU-9A/exec';
-  var PUSH_PUBLIC = 'BDVf3zeUM5Wqw2dG7KfQKozKPsIaN8WM2Lb3H5Zv-0N-THI_SIZ_LNefTZn0zMiIDU1cldGAXIsIsFnxiZk9KPY';
+  var PUSH_PUBLIC = 'BBz-PYUtOxBQmgROl6Eibdyb-Vxpd9Jn4BJ7RPgwr_rrlKh1PpVoihqRDyOXmUytUjMzW992JwoTCiOG0lHJzt0';
   var pt = (location.search.match(/[?&]pt=([A-Za-z0-9]+)/) || [])[1] || '';
 
   var go = document.getElementById('go');
@@ -72,7 +72,9 @@
               if (p !== 'granted') throw new Error('Alerts were not allowed. You can allow them later in your phone\u2019s Settings.');
               var raw = atob((PUSH_PUBLIC + '===='.slice(PUSH_PUBLIC.length % 4)).replace(/-/g, '+').replace(/_/g, '/')), key = new Uint8Array(raw.length);
               for (var i = 0; i < raw.length; i++) key[i] = raw.charCodeAt(i);
-              return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+              // Drop any sign-up made with the stake's old sending key first.
+              return reg.pushManager.getSubscription().then(function (old) { return old ? old.unsubscribe() : true; }).catch(function () {})
+                .then(function () { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }); });
             })
             .then(function (sub) {
               return fetch(SIGNUP_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' },
