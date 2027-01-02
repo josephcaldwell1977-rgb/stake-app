@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stake Council</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" id="mf" href="sc.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Stake Council">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#2A2119">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #2A2119; color: #fff; overflow: hidden;
+    font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  #shell { position: fixed; top: env(safe-area-inset-top); left: 0; right: 0; bottom: env(safe-area-inset-bottom);
+    display: flex; flex-direction: column; }
+  #app { flex: 1; width: 100%; border: 0; background: #F4EDE1; display: none; }
+  #bar { display: none; align-items: center; gap: 10px; padding: 10px 14px; background: #3A2F24; border-bottom: 2px solid #C9A35A; font-size: 15px; }
+  #bar span { flex: 1; color: #F7F1E6; }
+  #bar button { font: 600 15px inherit; border-radius: 10px; padding: 8px 14px; border: 0; cursor: pointer; }
+  #on { background: #C9A35A; color: #2A2119; }
+  #later { background: transparent; color: #CDBB98; }
+  #intro { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center; overflow: auto; }
+  #intro img { width: 112px; height: 112px; border-radius: 24px; box-shadow: 0 0 0 2px #C9A35A, 0 8px 24px rgba(0,0,0,.35); }
+  h1 { margin: 0; font: 600 24px Georgia, serif; color: #F7F1E6; }
+  p { margin: 0; color: #CDBB98; font-size: 15px; max-width: 340px; }
+  ol { margin: 0; color: #CDBB98; font-size: 15px; max-width: 320px; text-align: left; }
+  .btn { display: inline-block; background: #C9A35A; color: #2A2119; text-decoration: none; border: 0;
+    font: 600 17px inherit; padding: 13px 26px; border-radius: 12px; cursor: pointer; }
+  input { font: 16px inherit; padding: 12px; border-radius: 10px; border: 1px solid #8C7650; width: 280px; max-width: 80vw; }
+</style>
+</head>
+<body>
+<div id="shell">
+  <div id="bar"><span id="barText">Get an alert on this phone when something new needs you.</span><button id="on">Turn on</button><button id="later">Later</button></div>
+  <div id="intro">
+    <img src="apple-touch-icon.png" alt="">
+    <h1>Riverside California Stake</h1>
+    <div id="msg"></div>
+  </div>
+  <iframe id="app" title="Stake Council" allow="clipboard-write"></iframe>
+</div>
+<script>
+  // ===== Settings =====
+  // The HIGH COUNCIL app's web address (its own deployment).
+  var APP_URL = 'https://script.google.com/macros/s/AKfycbx-vnFa4Vcq5sLghOH-VNhsu3L_MvuRqUwdWyCC8sWuoPf92M8A4tD7_gkqXd3EMrU-9A/exec';
+  // The stake's public notification key (matches PUSH_PUBLIC in the Push script file).
+  var PUSH_PUBLIC = 'BBz-PYUtOxBQmgROl6Eibdyb-Vxpd9Jn4BJ7RPgwr_rrlKh1PpVoihqRDyOXmUytUjMzW992JwoTCiOG0lHJzt0';
+
+  function $(id) { return document.getElementById(id); }
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+
+  // Each stake council member's personal code comes on their link (?sc=...). It's kept on this phone too.
+  var code = (location.search.match(/[?&]sc=([A-Za-z0-9]+)/) || [])[1] || '';
+  if (code) store('sc', code); else code = store('sc') || '';
+
+  // Keep the code in the home-screen icon too, so the app opens with it.
+  if (code) {
+    try {
+      var base = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+      var m = { id: 'sc', name: 'Stake Council', short_name: 'Stake Council', start_url: base + 'sc.html?sc=' + code, scope: base,
+        display: 'standalone', background_color: '#2A2119', theme_color: '#2A2119',
+        icons: [{ src: base + 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: base + 'icon-512.png', sizes: '512x512', type: 'image/png' }] };
+      $('mf').href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(m));
+    } catch (e) { /* the plain manifest is fine */ }
+  }
+
+  var standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  var iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  function openApp() {
+    $('intro').style.display = 'none';
+    var f = $('app'); f.style.display = 'block';
+    if (!f.src) f.src = APP_URL + '?sc=' + encodeURIComponent(code);
+    setupAlerts();
+  }
+
+  if (!code) {
+    $('msg').innerHTML = '<p>Paste the link the stake presidency texted you (or just your code), then tap Open.</p><p style="margin-top:12px"><input id="paste" placeholder="Your link or code" autocomplete="off"></p>' +
+      '<p style="margin-top:14px"><button class="btn" id="pasteGo">Open</button></p>';
+    $('pasteGo').onclick = function () {
+      var v = $('paste').value.trim(), c = (v.match(/sc=([A-Za-z0-9]+)/) || [])[1] || (/^[A-Za-z0-9]{16,}$/.test(v) ? v : '');
+      if (!c) { alert('That doesn\'t look like your link. Copy it from the text the stake presidency sent you.'); return; }
+      code = c; store('sc', c); openApp();
+    };
+  } else if (iOS && !standalone) {
+    $('msg').innerHTML = '<p>Add the app to your Home Screen to get alerts:</p><ol style="margin-top:10px"><li>Tap the Share button below (the square with the arrow).</li>' +
+      '<li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open <b>Stake Council</b> from your Home Screen.</li></ol>' +
+      '<p style="margin-top:14px"><button class="btn" id="now">Open without alerts</button></p>';
+    $('now').onclick = openApp;
+  } else {
+    openApp();
+  }
+
+  // ===== Alerts =====
+  function keyBytes(b64) {
+    var s = (b64 + '===='.slice(b64.length % 4)).replace(/-/g, '+').replace(/_/g, '/'), raw = atob(s), out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function sendSub(sub, action) {
+    // Apps Script takes a plain-text post; its answer isn't readable from here, and isn't needed.
+    return fetch(APP_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ action: action || 'subscribe', code: code, sub: sub.toJSON ? sub.toJSON() : sub }) });
+  }
+  var reg = null;
+  function setupAlerts() {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+    if (iOS && !standalone) return;
+    navigator.serviceWorker.register('sw.js').then(function (r) { reg = r; return navigator.serviceWorker.ready; }).then(function () {
+      return reg.pushManager.getSubscription();
+    }).then(function (sub) {
+      // A sign-up made with the stake's old sending key no longer works: drop it and ask again.
+      if (sub && store('scPushKey') !== PUSH_PUBLIC) { store('scPushLater', ''); return sub.unsubscribe().then(function () { return null; }, function () { return null; }); }
+      return sub;
+    }).then(function (sub) {
+      if (sub && Notification.permission === 'granted') {
+        // Refresh the sign-up once a week, in case the phone changed it.
+        if (Date.now() - Number(store('scPushSent') || 0) > 7 * 86400000) sendSub(sub).then(function () { store('scPushSent', String(Date.now())); });
+        return;
+      }
+      if (Notification.permission === 'denied') return;
+      if (Date.now() < Number(store('scPushLater') || 0)) return;
+      $('bar').style.display = 'flex';
+    }).catch(function () { /* alerts unavailable on this phone */ });
+  }
+  $('later').onclick = function () { $('bar').style.display = 'none'; store('scPushLater', String(Date.now() + 7 * 86400000)); };
+  $('on').onclick = function () {
+    $('on').disabled = true;
+    Notification.requestPermission().then(function (p) {
+      if (p !== 'granted') { $('barText').textContent = 'Alerts are off. You can turn them on later in your phone\'s Settings.'; $('on').style.display = 'none'; return; }
+      return reg.pushManager.getSubscription().then(function (old) { return old ? old.unsubscribe() : true; }).catch(function () {}).then(function () {
+        return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(PUSH_PUBLIC) });
+      }).then(function (sub) {
+        return sendSub(sub);
+      }).then(function () {
+        store('scPushSent', String(Date.now())); store('scPushKey', PUSH_PUBLIC);
+        $('barText').textContent = 'Alerts are on. A test alert is on its way.'; $('on').style.display = 'none'; $('later').textContent = 'OK';
+      });
+    }).catch(function (e) { $('barText').textContent = 'Could not turn on alerts: ' + (e && e.message || e); })
+      .then(function () { $('on').disabled = false; });
+  };
+
+  // The app inside sends how many things are waiting; show it on the home-screen icon.
+  window.addEventListener('message', function (e) {
+    var n = e.data && typeof e.data.hcBadge === 'number' ? e.data.hcBadge : null;
+    if (n === null || !navigator.setAppBadge) return;
+    (n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(function () {});
+  });
+</script>
+</body>
+</html>
